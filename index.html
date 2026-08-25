@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FIASCO Board</title>
+<style>
+:root{
+  --bg:#121212;--panel:#1d1d1d;--panel2:#262626;--line:#3c3c3c;--text:#f3f3f3;--muted:#999;
+  --accent:#7c5cff;--good:#f3f3f3;--bad:#0b0b0b;
+}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,"Noto Sans KR",sans-serif}
+button,input,select,textarea{font:inherit} button{cursor:pointer}
+.hidden{display:none!important}
+.topbar{height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#1a1a1a;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.logo{font-weight:900;letter-spacing:5px}.badge{padding:8px 12px;border-radius:999px;background:#2b2b2b;color:#ddd;font-size:13px}
+.wrap{max-width:1500px;margin:0 auto;padding:20px}
+.grid{display:grid;grid-template-columns:240px 1fr 320px;gap:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.panel h3{margin:0 0 12px;font-size:14px;color:#aaa;text-transform:uppercase;letter-spacing:.08em}
+.player-card{padding:10px;border:1px solid #333;border-radius:10px;background:#242424;margin-bottom:8px;display:flex;gap:10px;align-items:center}
+.player-card.active{border-color:#ddd}.player-card .small{color:var(--muted);font-size:12px;margin-top:6px}
+.profile-thumb{width:48px;height:48px;border-radius:50%;object-fit:cover;border:1px solid #555;background:#111;flex:0 0 auto}
+.profile-placeholder{width:48px;height:48px;border-radius:50%;border:1px solid #444;background:#171717;display:flex;align-items:center;justify-content:center;color:#777;font-size:20px;flex:0 0 auto}
+.player-meta{min-width:0}.player-meta strong,.player-meta div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn{border:1px solid #444;background:#303030;color:white;padding:10px 12px;border-radius:9px}
+.btn:hover{background:#3a3a3a}.btn.primary{background:#eee;color:#111;border-color:#eee;font-weight:700}.btn.danger{background:#442222;border-color:#6a3333}
+.btn.good{background:#eee;color:#111}.btn.bad{background:#090909;border-color:#666}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.stack{display:flex;flex-direction:column;gap:10px}
+input,select,textarea{width:100%;background:#111;color:#eee;border:1px solid #444;border-radius:8px;padding:10px;outline:none}
+textarea{min-height:74px;resize:vertical}
+.dice-pool{display:flex;flex-wrap:wrap;gap:8px}
+.die{width:46px;height:46px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:800;user-select:none}
+.die.white{background:#eee;color:#111}.die.black{background:#050505;color:white;border:1px solid #555}.die.used{opacity:.25;transform:scale(.92)}
+.board{position:relative;height:650px;background:radial-gradient(circle at center,#202020,#171717);background-size:cover;background-position:center;background-repeat:no-repeat;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.board::before{content:"";position:absolute;inset:0;background:rgba(10,10,10,.48);z-index:0;pointer-events:none}
+.node{position:absolute;width:160px;min-height:112px;background:rgba(41,41,41,.92);border:1px solid #555;border-radius:14px;padding:10px;text-align:center;z-index:3;backdrop-filter:blur(3px)}
+.node img{width:54px;height:54px;border-radius:50%;object-fit:cover;border:1px solid #666;background:#111;margin-bottom:6px}
+.node .name{font-weight:800}.node .sub{font-size:12px;color:#aaa;margin-top:4px}
+.n1{top:24px;left:50%;transform:translateX(-50%)} .n2{top:220px;left:6%}.n3{top:220px;right:6%}.n4{bottom:30px;left:22%}.n5{bottom:30px;right:22%}
+.rel{position:absolute;width:190px;min-height:78px;background:#242424;border:1px solid #666;border-radius:11px;padding:10px;text-align:center;z-index:4;cursor:pointer}
+.rel strong{display:block}.rel small{color:#aaa}.r1{top:142px;left:20%}.r2{top:142px;right:20%}.r3{top:382px;left:12%}.r4{top:382px;right:12%}.r5{bottom:150px;left:50%;transform:translateX(-50%)}
+.line{display:none!important}
+.bigtitle{font-size:24px;font-weight:800}.muted{color:var(--muted)} .small{font-size:12px}.section{margin-top:14px;padding-top:14px;border-top:1px solid #333}
+.scene-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.log{max-height:260px;overflow:auto;font-size:13px}.log-entry{padding:8px 0;border-bottom:1px solid #2f2f2f}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+.modal{width:560px;max-width:100%;background:#242424;border:1px solid #555;border-radius:16px;padding:20px;max-height:90vh;overflow:auto}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.modal-head h2{margin:0}.field{margin-bottom:12px}.field label{display:block;color:#999;font-size:12px;margin-bottom:5px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.home{min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,#281f3d,#151515 55%)}
+.homebox{width:520px;background:#202020;border:1px solid #444;border-radius:18px;padding:28px;box-shadow:0 25px 80px rgba(0,0,0,.55)}
+.homebox h1{text-align:center;letter-spacing:7px;margin:0 0 6px}.homebox p{text-align:center;color:#999;margin:0 0 20px}
+.notice{background:#211d2d;border:1px solid #4a3a76;border-radius:10px;padding:10px 12px;color:#cfc7ff;font-size:13px}
+.table{width:100%;border-collapse:collapse}.table th,.table td{border-bottom:1px solid #333;padding:8px;text-align:left;font-size:13px}
+.setup-dice{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}.mini-die{width:25px;height:25px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800}
+.step{padding:8px;border-radius:8px;background:#202225;color:#999;margin-bottom:6px}.step.on{background:#302a4a;color:#fff;border:1px solid #5a4b84}
+.archive-card{background:#17181b;border:1px solid #34373d;border-radius:10px;padding:12px;margin-bottom:10px}.big-note{min-height:420px;font-size:16px;line-height:1.7}
+.tilt-dice{display:flex;flex-wrap:wrap;gap:6px}.tilt-die{width:34px;height:34px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:800}
+
+/* ===== 인원별 메인보드 전용 배치 ===== */
+
+/* 3인: 삼각형 */
+.board.count-3 .n1{top:34px;left:50%;right:auto;bottom:auto;transform:translateX(-50%)}
+.board.count-3 .n2{top:auto;left:16%;right:auto;bottom:54px;transform:none}
+.board.count-3 .n3{top:auto;left:auto;right:16%;bottom:54px;transform:none}
+.board.count-3 .r1{top:220px;left:19%;right:auto;bottom:auto;transform:none}
+.board.count-3 .r2{top:auto;left:50%;right:auto;bottom:105px;transform:translateX(-50%)}
+.board.count-3 .r3{top:220px;left:auto;right:19%;bottom:auto;transform:none}
+
+/* 4인: 네 모서리를 활용한 정사각형 */
+.board.count-4 .n1{top:42px;left:10%;right:auto;bottom:auto;transform:none}
+.board.count-4 .n2{top:42px;left:auto;right:10%;bottom:auto;transform:none}
+.board.count-4 .n3{top:auto;left:auto;right:10%;bottom:42px;transform:none}
+.board.count-4 .n4{top:auto;left:10%;right:auto;bottom:42px;transform:none}
+.board.count-4 .r1{top:72px;left:50%;right:auto;bottom:auto;transform:translateX(-50%)}
+.board.count-4 .r2{top:50%;left:auto;right:16%;bottom:auto;transform:translateY(-50%)}
+.board.count-4 .r3{top:auto;left:50%;right:auto;bottom:82px;transform:translateX(-50%)}
+.board.count-4 .r4{top:50%;left:16%;right:auto;bottom:auto;transform:translateY(-50%)}
+
+/* 5인은 기존 오각형 배치 유지 */
+.board.count-5 .n1{top:25px;left:50%;right:auto;bottom:auto;transform:translateX(-50%)}
+.board.count-5 .n2{top:210px;left:8%;right:auto;bottom:auto;transform:none}
+.board.count-5 .n3{top:210px;left:auto;right:8%;bottom:auto;transform:none}
+.board.count-5 .n4{top:auto;left:25%;right:auto;bottom:35px;transform:none}
+.board.count-5 .n5{top:auto;left:auto;right:25%;bottom:35px;transform:none}
+.board.count-5 .r1{top:135px;left:22%;right:auto;bottom:auto;transform:none}
+.board.count-5 .r2{top:135px;left:auto;right:22%;bottom:auto;transform:none}
+.board.count-5 .r3{top:365px;left:15%;right:auto;bottom:auto;transform:none}
+.board.count-5 .r4{top:365px;left:auto;right:15%;bottom:auto;transform:none}
+.board.count-5 .r5{top:auto;left:50%;right:auto;bottom:145px;transform:translateX(-50%)}
+
+.waiting-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:999px;background:#24272c;color:#aaa;font-size:12px}
+.online-dot{width:8px;height:8px;border-radius:50%;background:#62d98b;display:inline-block}
+.lobby-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}.lobby-person{padding:10px;border:1px solid #393d45;background:#23262b;border-radius:9px}
+.role-note{padding:10px;border-radius:9px;background:#1c1e22;border:1px solid #343840;color:#b5bac3;font-size:13px;line-height:1.5}
+@media(max-width:1200px){.grid{grid-template-columns:220px 1fr}.right{display:none}}
+</style>
+</head>
+<body>
+
+
+<section id="home" class="home">
+  <div class="homebox">
+    <h1>FIASCO</h1>
+    <p>온라인 멀티플레이 보드</p>
+    <div class="notice">
+      로그인 없이 <b>닉네임 + 방 코드</b>로 참가합니다.
+      방장은 방을 만들고, 친구들은 생성된 6자리 코드를 입력하면 됩니다.
+    </div>
+
+    <div class="field" style="margin-top:18px">
+      <label>닉네임</label>
+      <input id="myNick" maxlength="20" placeholder="닉네임">
+    </div>
+
+    <div class="section">
+      <div class="field">
+        <label>새 방 플레이 인원</label>
+        <select id="playerCount">
+          <option>3</option><option>4</option><option selected>5</option>
+        </select>
+      </div>
+      <button class="btn primary" style="width:100%" onclick="createOnlineRoom()">방 만들기</button>
+    </div>
+
+    <div class="section">
+      <div class="field">
+        <label>참가할 방 코드</label>
+        <input id="joinCode" maxlength="6" placeholder="예: ABC123" style="text-transform:uppercase">
+      </div>
+      <button class="btn" style="width:100%" onclick="joinOnlineRoom()">방 참가</button>
+    </div>
+
+    <div id="connectStatus" class="small muted" style="margin-top:14px;text-align:center">
+      Firebase 연결 준비 중...
+    </div>
+  </div>
+</section>
+
+<section id="app" class="hidden">
+  <header class="topbar">
+    <div class="logo">FIASCO</div>
+    <div class="row"><span class="badge" id="phaseBadge">SETUP</span><span class="badge" id="turnBadge">준비 중</span></div>
+    <div class="row">
+      <span class="badge">ROOM <b id="roomCodeBadge">------</b></span>
+      <button class="btn" onclick="copyRoomCode()">코드 복사</button>
+      <button class="btn" onclick="openBackgroundSettings()">배경 설정</button>
+      <button class="btn" onclick="exportGame()">판 저장</button>
+      <button class="btn danger" onclick="leaveRoom()">나가기</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="grid">
+      <aside class="panel">
+        <h3>Players</h3>
+        <div id="playersSide"></div>
+        <div class="section">
+          <button class="btn" style="width:100%" onclick="openNames()">플레이어/캐릭터 이름 수정</button>
+        </div>
+      </aside>
+
+      <main class="stack">
+        <section class="panel">
+          <div class="row" style="justify-content:space-between">
+            <div><div class="bigtitle">주사위 Pool</div><div class="muted small">사용하지 않은 주사위가 표시됩니다.</div></div>
+            <div class="row">
+              <button class="btn" id="rollPoolBtn" onclick="rollPoolAction()">Pool 굴리기</button>
+              <button class="btn" onclick="openSceneArchive()">장면 기록</button>
+            </div>
+          </div>
+          <div class="dice-pool" id="dicePool" style="margin-top:14px"></div>
+        </section>
+
+        <section class="board" id="board">
+          <div class="line l1"></div><div class="line l2"></div><div class="line l3"></div><div class="line l4"></div><div class="line l5"></div>
+          <div class="node n1" id="node1"></div><div class="node n2" id="node2"></div><div class="node n3" id="node3"></div><div class="node n4" id="node4"></div><div class="node n5" id="node5"></div>
+          <div class="rel r1" onclick="editRelation(0)" id="rel1"></div><div class="rel r2" onclick="editRelation(1)" id="rel2"></div>
+          <div class="rel r3" onclick="editRelation(2)" id="rel3"></div><div class="rel r4" onclick="editRelation(3)" id="rel4"></div>
+          <div class="rel r5" onclick="editRelation(4)" id="rel5"></div>
+        </section>
+      </main>
+
+      <aside class="panel right">
+        <h3>Game Control</h3>
+        <div id="control"></div>
+        <div class="section">
+          <h3>기록</h3>
+          <div class="log" id="log"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<div id="modalBg" class="modal-bg hidden" onclick="bgClose(event)">
+  <div class="modal" id="modal"></div>
+</div>
+
+
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
+import {
+  getAuth, signInAnonymously, onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
+import {
+  getFirestore, doc, getDoc, setDoc, onSnapshot, runTransaction, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDvVrOCjOBXD6rjFjbtFGyKCIF-DTd4gAk",
+  authDomain: "fiasco-online.firebaseapp.com",
+  projectId: "fiasco-online",
+  storageBucket: "fiasco-online.firebasestorage.app",
+  messagingSenderId: "71265745247",
+  appId: "1:71265745247:web:e0db082ca8abc2d1ba9eea",
+  measurementId: "G-M3W6GEB4KY"
+};
+
+const firebaseApp = initializeApp(firebaseConfig);
+const auth = getAuth(firebaseApp);
+const db = getFirestore(firebaseApp);
+
+let state = null;
+let roomCode = "";
+let roomUnsubscribe = null;
+let myUid = "";
+let myIndex = -1;
+let applyingRemote = false;
+let writeChain = Promise.resolve();
+
+const ELEMENT_TYPES = ["욕망","장소","물건"];
+
+const $ = id => document.getElementById(id);
+function uid(){ return crypto?.randomUUID?.() || ("id"+Date.now()+Math.random()); }
+function rand6(){ return Math.floor(Math.random()*6)+1; }
+function esc(s){ const d=document.createElement("div"); d.textContent=s??""; return d.innerHTML; }
+function attr(s){ return String(s??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function activePlayers(){ return Array.from({length:state.count},(_,i)=>i); }
+function relationPairs(){ return activePlayers().map(i=>[i,(i+1)%state.count]); }
+function poolDice(){ return state.dice.filter(d=>d.zone==="pool"); }
+function setupHeld(i){ return state.dice.filter(d=>d.zone==="setupHeld"&&d.owner===i); }
+function heldDice(i){ return (state.held[String(i)]||[]).map(id=>state.dice.find(d=>d.id===id)).filter(Boolean); }
+function isHost(){ return !!state && state.hostUid===myUid; }
+function isMyTurn(){ return myIndex===state.turn; }
+function isMySetupTurn(){ return myIndex===state.setupTurn; }
+function connectedCount(){ return (state.memberUids||[]).filter(Boolean).length; }
+
+function firestoreSafe(value){
+  if(Array.isArray(value)){
+    // Firestore disallows arrays directly containing arrays.
+    return value.map(v => Array.isArray(v)
+      ? Object.fromEntries(v.map((item,index)=>[String(index),firestoreSafe(item)]))
+      : firestoreSafe(v)
+    );
+  }
+  if(value && typeof value==="object"){
+    const out={};
+    for(const [k,v] of Object.entries(value)) out[k]=firestoreSafe(v);
+    return out;
+  }
+  return value;
+}
+
+function baseState(count,nick,hostUid,code){
+  const pn=Array(5).fill("대기 중"); pn[0]=nick;
+  const cn=["캐릭터 1","캐릭터 2","캐릭터 3","캐릭터 4","캐릭터 5"];
+  const dice=[];
+  for(let p=0;p<count;p++){
+    for(let i=0;i<2;i++) dice.push({id:uid(),color:"white",value:rand6(),zone:"pool",owner:null});
+    for(let i=0;i<2;i++) dice.push({id:uid(),color:"black",value:rand6(),zone:"pool",owner:null});
+  }
+  const members=Array(5).fill(null); members[0]=hostUid;
+  return {
+    version:8, roomCode:code, hostUid, count,
+    memberUids:members, playerNames:pn, characterNames:cn,
+    profileImages:Array(5).fill(""), boardBackground:"",
+    dice,
+    relations:Array.from({length:5},()=>({
+      categoryNo:null,category:"미정",detailNo:null,detail:"미정",
+      elementType:"",elementCategoryNo:null,elementCategory:"",
+      elementDetailNo:null,elementDetail:""
+    })),
+    phase:"LOBBY", setupStage:"REL_CATEGORY", setupTurn:0, setupElementCycle:[],
+    held:{"0":[],"1":[],"2":[],"3":[],"4":[]},
+    turn:0, round:1, sceneMode:null, sceneStage:"choose",
+    pendingSceneText:"", pendingResult:null,
+    scenes:[], tiltRolled:false, tiltNumbers:[], tiltChoosers:[],
+    tilt:{A:"",B:""}, afterNotes:Array(5).fill(""),
+    logs:["온라인 방을 만들었습니다."]
+  };
+}
+
+function normalize(){
+  if(!state.memberUids) state.memberUids=Array(5).fill(null);
+  if(!state.profileImages) state.profileImages=Array(5).fill("");
+  if(!state.boardBackground) state.boardBackground="";
+  if(!state.scenes) state.scenes=[];
+  if(!state.afterNotes) state.afterNotes=Array(5).fill("");
+  if(!state.held) state.held={"0":[],"1":[],"2":[],"3":[],"4":[]};
+  if(Array.isArray(state.held)){
+    const oldHeld=state.held;
+    state.held={"0":oldHeld[0]||[],"1":oldHeld[1]||[],"2":oldHeld[2]||[],"3":oldHeld[3]||[],"4":oldHeld[4]||[]};
+  }
+  if(state.pendingResult===undefined) state.pendingResult=null;
+  while(state.memberUids.length<5) state.memberUids.push(null);
+  while(state.playerNames.length<5) state.playerNames.push("대기 중");
+  while(state.characterNames.length<5) state.characterNames.push(`캐릭터 ${state.characterNames.length+1}`);
+}
+
+async function ensureAuth(){
+  if(auth.currentUser){ myUid=auth.currentUser.uid; return auth.currentUser; }
+  const cred=await signInAnonymously(auth);
+  myUid=cred.user.uid;
+  return cred.user;
+}
+
+function setStatus(text){ const e=$("connectStatus"); if(e)e.textContent=text; }
+
+onAuthStateChanged(auth,u=>{
+  if(u){ myUid=u.uid; setStatus("Firebase 연결됨 ✓"); }
+  else setStatus("Firebase 인증 준비 중...");
+});
+
+function generateRoomCode(){
+  const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out=""; for(let i=0;i<6;i++) out+=chars[Math.floor(Math.random()*chars.length)];
+  return out;
+}
+
+async function createOnlineRoom(){
+  const nick=$("myNick").value.trim();
+  if(!nick){ alert("닉네임을 입력해줘."); return; }
+  try{
+    setStatus("방 만드는 중...");
+    await ensureAuth();
+    let code,ref,snap;
+    do{
+      code=generateRoomCode(); ref=doc(db,"rooms",code); snap=await getDoc(ref);
+    }while(snap.exists());
+
+    state=baseState(Number($("playerCount").value),nick,myUid,code);
+    roomCode=code; myIndex=0;
+    await setDoc(ref,{stateJson:JSON.stringify(state),updatedAt:serverTimestamp()});
+    localStorage.setItem("fiasco_last_room",code);
+    localStorage.setItem("fiasco_last_nick",nick);
+    subscribeRoom(code);
+    enterApp();
+  }catch(e){
+    console.error(e); alert("방 생성 실패: "+e.message); setStatus("연결 실패");
+  }
+}
+
+async function joinOnlineRoom(){
+  const nick=$("myNick").value.trim();
+  const code=$("joinCode").value.trim().toUpperCase();
+  if(!nick||!code){ alert("닉네임과 방 코드를 입력해줘."); return; }
+  try{
+    setStatus("방 참가 중...");
+    await ensureAuth();
+    const ref=doc(db,"rooms",code);
+    await runTransaction(db,async tx=>{
+      const snap=await tx.get(ref);
+      if(!snap.exists()) throw new Error("존재하지 않는 방 코드야.");
+      const payload=snap.data();
+      const data=payload.stateJson ? JSON.parse(payload.stateJson) : payload.state;
+      if(data.phase!=="LOBBY" && !data.memberUids?.includes(myUid)){
+        throw new Error("이미 게임이 시작된 방이야.");
+      }
+      let idx=(data.memberUids||[]).indexOf(myUid);
+      if(idx<0){
+        idx=(data.memberUids||[]).findIndex((x,i)=>i<data.count&&!x);
+        if(idx<0) throw new Error("방이 가득 찼어.");
+        data.memberUids[idx]=myUid;
+      }
+      data.playerNames[idx]=nick;
+      tx.set(ref,{stateJson:JSON.stringify(data),updatedAt:serverTimestamp()},{merge:true});
+      myIndex=idx;
+    });
+    roomCode=code;
+    localStorage.setItem("fiasco_last_room",code);
+    localStorage.setItem("fiasco_last_nick",nick);
+    subscribeRoom(code);
+    enterApp();
+  }catch(e){
+    console.error(e); alert("방 참가 실패: "+e.message); setStatus("참가 실패");
+  }
+}
+
+function subscribeRoom(code){
+  if(roomUnsubscribe) roomUnsubscribe();
+  const ref=doc(db,"rooms",code);
+  roomUnsubscribe=onSnapshot(ref,snap=>{
+    if(!snap.exists()){ alert("방이 삭제되었거나 존재하지 않아."); leaveRoom(); return; }
+    applyingRemote=true;
+    const payload=snap.data();
+    state=payload.stateJson ? JSON.parse(payload.stateJson) : payload.state;
+    normalize();
+    roomCode=code;
+    myIndex=(state.memberUids||[]).indexOf(myUid);
+    render();
+    applyingRemote=false;
+  },err=>{ console.error(err); alert("실시간 연결 오류: "+err.message); });
+}
+
+function pushState(){
+  if(!state||!roomCode||applyingRemote)return Promise.resolve();
+  const snapshot=JSON.parse(JSON.stringify(state));
+  writeChain=writeChain.then(()=>setDoc(doc(db,"rooms",roomCode),{
+    stateJson:JSON.stringify(snapshot),updatedAt:serverTimestamp()
+  },{merge:true})).catch(e=>{ console.error(e); alert("동기화 실패: "+e.message); });
+  return writeChain;
+}
+function save(){ return pushState(); }
+function log(t){ state.logs.unshift(t); state.logs=state.logs.slice(0,120); pushState(); }
+
+function enterApp(){
+  $("home").classList.add("hidden"); $("app").classList.remove("hidden");
+  $("roomCodeBadge").textContent=roomCode||"------"; render();
+}
+
+function leaveRoom(){
+  if(roomUnsubscribe){ roomUnsubscribe(); roomUnsubscribe=null; }
+  state=null; roomCode=""; myIndex=-1;
+  $("app").classList.add("hidden"); $("home").classList.remove("hidden");
+  setStatus("Firebase 연결됨 ✓");
+}
+async function copyRoomCode(){
+  try{ await navigator.clipboard.writeText(roomCode); alert(`방 코드 ${roomCode} 복사됨!`); }
+  catch{ prompt("이 방 코드를 복사해줘.",roomCode); }
+}
+
+function phaseName(){
+  if(state.phase==="LOBBY")return "대기실";
+  return state.phase==="SETUP"?"설정":state.phase==="ACT1"?"1막":state.phase==="TILT"?"비틀기":state.phase==="ACT2"?"2막":"후기";
+}
+function turnText(){
+  if(state.phase==="LOBBY")return `${connectedCount()} / ${state.count}명 접속`;
+  if(state.phase==="SETUP")return `${state.characterNames[state.setupTurn]} 설정 차례`;
+  if(state.phase==="ACT1"||state.phase==="ACT2")return `${state.characterNames[state.turn]} · ${state.round}라운드`;
+  return "";
+}
+function render(){
+  if(!state)return;
+  $("phaseBadge").textContent=phaseName();
+  $("turnBadge").textContent=turnText();
+  $("roomCodeBadge").textContent=roomCode||state.roomCode||"------";
+  renderPlayers();renderDice();renderBoard();renderControl();renderLog();renderBoardBackground();
+}
+
+function renderPlayers(){
+  const box=$("playersSide"); box.innerHTML="";
+  activePlayers().forEach(i=>{
+    const connected=!!state.memberUids[i];
+    const d=document.createElement("div");
+    const activeClass=((state.phase==="ACT1"||state.phase==="ACT2")&&state.turn===i)||(state.phase==="SETUP"&&state.setupTurn===i);
+    d.className="player-card "+(activeClass?"active":"");
+    const avatar=state.profileImages[i]?`<img class="profile-thumb" src="${attr(state.profileImages[i])}">`:`<div class="profile-placeholder">👤</div>`;
+    let dice="";
+    if(state.phase==="SETUP"){
+      dice=setupHeld(i).map(x=>`<span class="mini-die ${x.color}">${x.value}</span>`).join("")||`<span class="small muted">설정 주사위 없음</span>`;
+    }else{
+      const hd=heldDice(i),wc=hd.filter(x=>x.color==="white").length,bc=hd.filter(x=>x.color==="black").length;
+      if(state.phase==="TILT"){
+        dice=`<span class="small">흰 ${wc} / 검 ${bc}</span>`+(hd.length?`<div class="setup-dice">${hd.map(x=>`<span class="mini-die ${x.color}">${x.value}</span>`).join("")}</div>`:"");
+      }else dice=`<span class="small">흰 ${wc} / 검 ${bc}</span>`;
+    }
+    d.innerHTML=`${avatar}<div class="player-meta" style="flex:1">
+      <strong>${esc(connected?state.playerNames[i]:"대기 중")}${i===myIndex?" (나)":""}</strong>
+      <div>${esc(state.characterNames[i])}</div>
+      <div class="small muted">${connected?'<span class="online-dot"></span> 접속됨':'미접속'}</div>
+      <div class="setup-dice">${dice}</div>
+    </div>`;
+    if(connected)d.onclick=()=>openPlayerProfile(i);
+    box.appendChild(d);
+  });
+}
+
+function renderDice(){
+  const box=$("dicePool");box.innerHTML="";
+  const showNum=state.phase==="SETUP"||state.phase==="TILT";
+  const hint=state.phase==="LOBBY"?"모든 플레이어가 들어오면 방장이 설정을 시작합니다.":
+    state.phase==="SETUP"?"설정에서는 색은 무시하고 숫자만 봅니다. 오른쪽에서 항목을 고른 뒤 같은 숫자의 주사위를 클릭하세요.":
+    state.phase==="ACT1"?"1막에서는 숫자를 숨기고 색만 사용합니다.":
+    state.phase==="TILT"?"남은 절반을 한 번 굴린 숫자만 비틀기표에서 사용할 수 있습니다.":
+    state.phase==="ACT2"?"2막에서도 숫자는 숨기고 색만 사용합니다.":"모든 장면이 끝났습니다.";
+  const header=document.querySelector(".panel .bigtitle")?.parentElement;
+  if(header){let h=header.querySelector(".poolhint");if(!h){h=document.createElement("div");h.className="muted small poolhint";header.appendChild(h)}h.textContent=hint}
+  $("rollPoolBtn").classList.toggle("hidden",!(state.phase==="SETUP"||state.phase==="TILT"));
+  poolDice().forEach(d=>{
+    const e=document.createElement("div");e.className="die "+d.color;e.textContent=showNum?d.value:"";
+    if(state.phase==="SETUP")e.onclick=()=>takeSetupDie(d.id);
+    box.appendChild(e);
+  });
+}
+function rollPoolAction(){
+  if(state.phase==="SETUP"){
+    if(!isHost()){alert("Pool 전체 다시 굴리기는 방장만 할 수 있어.");return}
+    poolDice().forEach(d=>d.value=rand6());log("방장이 설정 Pool을 다시 굴렸습니다.");render();
+  }else if(state.phase==="TILT") rollTiltPool();
+}
+
+function renderBoard(){
+  const board=$("board");
+  board.classList.remove("count-3","count-4","count-5");board.classList.add(`count-${state.count}`);
+  for(let i=0;i<5;i++){
+    const n=$("node"+(i+1));
+    if(i<state.count){
+      n.classList.remove("hidden");
+      const a=state.profileImages[i]?`<img src="${attr(state.profileImages[i])}">`:`<div style="font-size:34px">👤</div>`;
+      n.innerHTML=`${a}<div class="name">${esc(state.characterNames[i])}</div><div class="sub">${esc(state.memberUids[i]?state.playerNames[i]:"대기 중")}</div>`;
+      if(state.memberUids[i])n.onclick=()=>openPlayerProfile(i);
+    }else n.classList.add("hidden");
+  }
+  const ps=relationPairs();
+  for(let i=0;i<5;i++){
+    const e=$("rel"+(i+1));
+    if(i<ps.length){
+      e.classList.remove("hidden");const r=state.relations[i],[a,b]=ps[i];
+      e.innerHTML=`<strong>${esc(state.characterNames[a])} ↔ ${esc(state.characterNames[b])}</strong>
+      <div>${r.categoryNo??"?"}. ${esc(r.category)}</div><small>${r.detailNo??"?"}. ${esc(r.detail)}</small>
+      ${r.elementType?`<div class="small" style="margin-top:5px;color:#cfc6ff">${esc(r.elementType)} · ${r.elementCategoryNo??"?"}. ${esc(r.elementCategory)} / ${r.elementDetailNo??"?"}. ${esc(r.elementDetail)}</div>`:""}`;
+      e.onclick=()=>openRelation(i);
+    }else e.classList.add("hidden");
+  }
+}
+
+function renderControl(){
+  const c=$("control");
+  if(state.phase==="LOBBY")return renderLobby(c);
+  if(state.phase==="SETUP")return renderSetup(c);
+  if(state.phase==="ACT1"||state.phase==="ACT2")return renderScene(c);
+  if(state.phase==="TILT")return renderTilt(c);
+  renderAfter(c);
+}
+function renderLog(){$("log").innerHTML=state.logs.map(x=>`<div class="log-entry">${esc(x)}</div>`).join("")}
+
+function renderLobby(c){
+  const full=connectedCount()===state.count;
+  c.innerHTML=`<div class="bigtitle">게임 대기실</div>
+    <div class="section"><div class="role-note">방 코드 <b>${esc(roomCode)}</b><br>친구가 같은 사이트에서 닉네임과 이 코드를 입력하면 실시간으로 참가해.</div></div>
+    <div class="section lobby-list">${activePlayers().map(i=>`<div class="lobby-person">${state.memberUids[i]?"🟢":"⚫"} ${esc(state.memberUids[i]?state.playerNames[i]:"대기 중")}</div>`).join("")}</div>
+    ${isHost()?`<div class="section"><button class="btn primary" style="width:100%" ${full?"":"disabled"} onclick="startOnlineGame()">설정 시작</button>${full?"":`<div class="small muted" style="margin-top:8px">모든 ${state.count}명이 들어오면 시작할 수 있어.</div>`}</div>`:
+    `<div class="section muted">방장이 게임을 시작할 때까지 기다려줘.</div>`}`;
+}
+function startOnlineGame(){
+  if(!isHost())return;
+  if(connectedCount()!==state.count){alert("아직 모든 플레이어가 들어오지 않았어.");return}
+  state.phase="SETUP";state.setupTurn=0;state.setupStage="REL_CATEGORY";log("모든 플레이어가 입장했습니다. 설정을 시작합니다.");render();
+}
+
+function stageLabel(){return {REL_CATEGORY:"관계 분류",REL_DETAIL:"관계 세부사항",ELEMENT_CATEGORY:"욕망/장소/물건 분류",ELEMENT_DETAIL:"욕망/장소/물건 세부사항"}[state.setupStage]}
+function renderSetup(c){
+  const i=state.setupTurn;
+  if(myIndex!==i){
+    c.innerHTML=`<div class="bigtitle">설정</div><div class="section role-note"><b>${esc(state.characterNames[i])}</b>의 ${stageLabel()} 선택을 기다리는 중...</div>`;
+    return;
+  }
+  let typeUI="";
+  if(state.setupStage==="ELEMENT_CATEGORY"){
+    const avail=ELEMENT_TYPES.filter(t=>!state.setupElementCycle.includes(t));
+    typeUI=`<div class="field"><label>이번에 가져갈 요소</label><select id="elementType">${avail.map(t=>`<option>${t}</option>`).join("")}</select></div>`;
+  }
+  c.innerHTML=`<div class="bigtitle">설정</div><div class="section"><b>내 차례</b><div class="small muted">${stageLabel()} 선택</div></div>
+  <div class="section">${typeUI}
+    <div class="field"><label>번호</label><select id="setupNumber">${[1,2,3,4,5,6].map(n=>`<option>${n}</option>`).join("")}</select></div>
+    <div class="field"><label>룰북에서 고른 내용</label><input id="setupText" placeholder="선택한 내용을 적어줘"></div>
+    <div class="notice">번호와 내용을 먼저 고른 뒤 Pool에서 같은 숫자의 주사위를 클릭하면 확정돼.<br><b>마지막 남은 설정 주사위 1개는 어떤 번호로든 사용할 수 있어.</b></div>
+  </div>
+  <div class="section"><div class="step ${state.setupStage==="REL_CATEGORY"?"on":""}">1. 관계 분류 한 바퀴</div><div class="step ${state.setupStage==="REL_DETAIL"?"on":""}">2. 관계 세부사항 한 바퀴</div><div class="step ${state.setupStage==="ELEMENT_CATEGORY"?"on":""}">3. 요소 분류</div><div class="step ${state.setupStage==="ELEMENT_DETAIL"?"on":""}">4. 요소 세부사항</div></div>`;
+}
+function takeSetupDie(id){
+  if(state.phase!=="SETUP"||!isMySetupTurn()){alert("지금은 네 설정 차례가 아니야.");return}
+  const d=state.dice.find(x=>x.id===id),n=Number($("setupNumber")?.value),text=$("setupText")?.value.trim();
+  if(!text){alert("룰북에서 고른 내용을 적어줘.");return}
+  const last=poolDice().length===1;
+  if(!last&&d.value!==n){alert(`${n}번을 골랐으니 ${n}이 나온 주사위를 가져가야 해.`);return}
+  const i=state.setupTurn,r=state.relations[i];
+  if(state.setupStage==="REL_CATEGORY"){r.categoryNo=n;r.category=text}
+  if(state.setupStage==="REL_DETAIL"){r.detailNo=n;r.detail=text}
+  if(state.setupStage==="ELEMENT_CATEGORY"){
+    const t=$("elementType").value;r.elementType=t;r.elementCategoryNo=n;r.elementCategory=text;
+    state.setupElementCycle.push(t);if(state.setupElementCycle.length===3)state.setupElementCycle=[];
+  }
+  if(state.setupStage==="ELEMENT_DETAIL"){r.elementDetailNo=n;r.elementDetail=text}
+  d.zone="setupHeld";d.owner=i;
+  if(last&&d.value!==n)state.logs.unshift(`마지막 설정 주사위 ${d.value}을 ${n}번으로 사용했습니다.`);
+  advanceSetup();log(`${state.characterNames[i]}가 설정 선택을 완료했습니다.`);render();
+}
+function advanceSetup(){
+  state.setupTurn++;if(state.setupTurn<state.count)return;
+  state.setupTurn=0;
+  if(state.setupStage==="REL_CATEGORY")state.setupStage="REL_DETAIL";
+  else if(state.setupStage==="REL_DETAIL")state.setupStage="ELEMENT_CATEGORY";
+  else if(state.setupStage==="ELEMENT_CATEGORY")state.setupStage="ELEMENT_DETAIL";
+  else finishSetup();
+}
+function finishSetup(){
+  state.dice.forEach(d=>{d.zone="pool";d.owner=null;d.value=rand6()});
+  state.phase="ACT1";state.turn=0;state.round=1;state.sceneMode=null;state.sceneStage="choose";state.pendingSceneText="";state.pendingResult=null;
+  state.logs.unshift("설정 완료. 모든 주사위를 다시 모으고 1막을 시작합니다.");
+}
+
+function canWriteScene(){
+  if(state.sceneMode==="establish")return isMyTurn();
+  return myIndex!==state.turn && myIndex>=0;
+}
+function canChooseResult(){
+  if(state.sceneMode==="establish")return myIndex!==state.turn && myIndex>=0;
+  return isMyTurn();
+}
+function renderScene(c){
+  const who=state.characterNames[state.turn],phase=state.phase==="ACT1"?"1막":"2막";
+  let body=`<div class="bigtitle">${esc(who)}의 장면</div><div class="muted">${phase} · ${state.round}라운드</div>`;
+  if(!state.sceneMode){
+    if(isMyTurn())body+=`<div class="section scene-actions"><button class="btn" onclick="chooseMode('establish')">🎬 연출하기</button><button class="btn" onclick="chooseMode('resolve')">🎭 해결하기</button></div>`;
+    else body+=`<div class="section role-note">${esc(who)}가 연출하기/해결하기를 고르는 중...</div>`;
+  }else if(state.sceneStage==="write"){
+    if(canWriteScene()){
+      body+=`<div class="section"><div class="small muted">${state.sceneMode==="establish"?"연출하기":"해결하기"} · 장면 작성</div>
+      <div class="field"><label>장면 내용</label><textarea id="sceneDraft">${esc(state.pendingSceneText)}</textarea></div>
+      <button class="btn primary" style="width:100%" onclick="submitSceneText()">이 장면으로 진행</button></div>`;
+    }else{
+      body+=`<div class="section role-note">${state.sceneMode==="establish"?`${esc(who)}가 장면을 작성 중...`:"다른 플레이어가 장면 상황을 작성하는 중..."}</div>`;
+    }
+  }else if(state.sceneStage==="vote"){
+    body+=`<div class="section"><div style="white-space:pre-wrap;line-height:1.5">${esc(state.pendingSceneText)}</div></div>`;
+    if(canChooseResult())body+=`<div class="section"><div class="small muted">결과 색을 정해.</div><div class="scene-actions" style="margin-top:8px"><button class="btn good" onclick="sceneResult('white')">⚪ 흰색</button><button class="btn bad" onclick="sceneResult('black')">⚫ 검은색</button></div></div>`;
+    else body+=`<div class="section role-note">결과를 정하는 플레이어를 기다리는 중...</div>`;
+  }else if(state.sceneStage==="give"){
+    body+=`<div class="section"><div style="white-space:pre-wrap;line-height:1.5">${esc(state.pendingSceneText)}</div>
+    <div class="small muted" style="margin-top:8px">결과: ${state.pendingResult?.color==="white"?"⚪ 흰색":"⚫ 검은색"}</div></div>`;
+    if(isMyTurn()){
+      body+=`<div class="section"><div class="small muted">1막: 받은 주사위를 줄 다른 사람을 선택해.</div>${activePlayers().filter(i=>i!==state.turn).map(i=>`<button class="btn" style="width:100%;margin-top:6px" onclick="giveAct1Die(${i})">${esc(state.characterNames[i])}에게 주기</button>`).join("")}</div>`;
+    }else body+=`<div class="section role-note">${esc(who)}가 주사위를 넘길 사람을 고르는 중...</div>`;
+  }
+  body+=`<div class="section"><button class="btn" style="width:100%" onclick="openSceneArchive()">📚 장면 기록 보기 (${state.scenes.length})</button></div>`;
+  c.innerHTML=body;
+}
+function chooseMode(m){
+  if(!isMyTurn()){alert("현재 장면 플레이어만 선택할 수 있어.");return}
+  state.sceneMode=m;state.sceneStage="write";state.pendingSceneText="";
+  log(`${state.characterNames[state.turn]}가 ${m==="establish"?"연출하기":"해결하기"}를 선택했습니다.`);render();
+}
+function submitSceneText(){
+  if(!canWriteScene()){alert("지금 장면을 작성할 역할이 아니야.");return}
+  const t=$("sceneDraft").value.trim();if(!t){alert("장면 내용을 적어줘.");return}
+  state.pendingSceneText=t;state.sceneStage="vote";log("장면 내용이 확정되었습니다.");render();
+}
+function drawDie(color){const d=poolDice().find(x=>x.color===color);if(!d)return null;d.zone="used";return d}
+function sceneResult(color){
+  if(!canChooseResult()){alert("지금 결과를 선택할 역할이 아니야.");return}
+  const d=drawDie(color);if(!d){alert("Pool에 그 색 주사위가 없어.");return}
+  state.pendingResult={dieId:d.id,color};
+  if(state.phase==="ACT1"){
+    state.sceneStage="give";
+    log(`장면 결과가 ${color==="white"?"흰색":"검은색"}으로 정해졌습니다.`);render();
+  }else{
+    state.held[String(state.turn)].push(d.id);d.owner=state.turn;
+    completeScene(state.turn);
+  }
+}
+function giveAct1Die(target){
+  if(!isMyTurn()||state.phase!=="ACT1"||state.sceneStage!=="give")return;
+  if(target===state.turn)return;
+  const d=state.dice.find(x=>x.id===state.pendingResult.dieId);
+  state.held[String(target)].push(d.id);d.owner=target;
+  completeScene(target);
+}
+function completeScene(recipient){
+  state.scenes.push({
+    id:uid(),phase:state.phase,round:state.round,player:state.turn,
+    characterName:state.characterNames[state.turn],mode:state.sceneMode,
+    text:state.pendingSceneText,resultColor:state.pendingResult.color,recipient
+  });
+  log(`${state.characterNames[state.turn]} 장면 완료 · ${state.pendingResult.color==="white"?"⚪":"⚫"} → ${state.characterNames[recipient]}`);
+  nextScene();
+}
+function nextScene(){
+  state.sceneMode=null;state.sceneStage="choose";state.pendingSceneText="";state.pendingResult=null;
+  state.turn++;if(state.turn>=state.count){state.turn=0;state.round++}
+  if(state.phase==="ACT1"&&state.round>2)startTilt();
+  else if(state.phase==="ACT2"&&state.round>2){state.phase="AFTERMATH";log("2막 종료. 후기 단계로 이동합니다.");}
+  render();
+}
+
+function tiltSums(i){let w=0,b=0;heldDice(i).forEach(d=>d.color==="white"?w+=d.value:b+=d.value);return {w,b,diff:Math.abs(w-b)}}
+function startTilt(){
+  state.phase="TILT";state.tiltRolled=false;state.tiltNumbers=[];
+  activePlayers().forEach(i=>heldDice(i).forEach(d=>d.value=rand6()));
+  state.tiltChoosers=activePlayers().sort((a,b)=>tiltSums(b).diff-tiltSums(a).diff).slice(0,2);
+  log("1막 종료. 가진 주사위를 굴려 비틀기 점수를 계산했습니다.");
+}
+function rollTiltPool(){
+  if(!isHost()){alert("남은 절반 굴리기는 방장이 진행해줘.");return}
+  if(state.tiltRolled){alert("비틀기 Pool은 한 번만 굴릴 수 있어.");return}
+  poolDice().forEach(d=>d.value=rand6());state.tiltRolled=true;state.tiltNumbers=poolDice().map(d=>d.value);
+  log("남은 절반의 주사위를 비틀기용으로 한 번 굴렸습니다.");render();
+}
+function tiltTableHtml(){return `<table class="table"><tr><th>캐릭터</th><th>흰 합</th><th>검 합</th><th>차이</th></tr>${activePlayers().map(i=>{const s=tiltSums(i);return `<tr><td>${esc(state.characterNames[i])}</td><td>${s.w}</td><td>${s.b}</td><td>${s.diff}</td></tr>`}).join("")}</table>`}
+function renderTilt(c){
+  const a=state.tiltChoosers[0],b=state.tiltChoosers[1],nums=[...new Set(state.tiltNumbers)].sort();
+  c.innerHTML=`<div class="bigtitle">비틀기</div><div class="section">${tiltTableHtml()}</div>
+  <div class="section"><b>선택자</b><div>${esc(state.characterNames[a])} / ${esc(state.characterNames[b])}</div></div>
+  ${!state.tiltRolled?(isHost()?`<button class="btn primary" style="width:100%" onclick="rollTiltPool()">남은 절반 한 번 굴리기</button>`:`<div class="role-note">방장이 남은 절반을 굴리는 중...</div>`):
+  `<div class="section">사용 가능한 번호: <b>${nums.join(", ")}</b></div>
+  ${isHost()?`<button class="btn primary" style="width:100%" onclick="openTiltEntry()">비틀기 2개 입력</button>`:`<div class="role-note">비틀기 선택자들이 정한 내용을 방장이 입력하면 2막으로 넘어갑니다.</div>`}`}`;
+}
+function openTiltEntry(){
+  if(!isHost())return;
+  const nums=[...new Set(state.tiltNumbers)].sort(),a=state.tiltChoosers[0],b=state.tiltChoosers[1],opts=nums.map(n=>`<option>${n}</option>`).join("");
+  openModal(`<div class="modal-header"><div class="modal-title">비틀기 결정</div><button class="modal-close" onclick="closeModal()">×</button></div>
+  <div class="notice">${esc(state.characterNames[a])}와 ${esc(state.characterNames[b])}가 각각 분류를 하나 고르고, 세부사항은 상대방의 분류에서 골라줘. 사용 가능 번호: ${nums.join(", ")}</div>
+  ${tiltBlock("A",state.characterNames[a],state.characterNames[b],opts)}${tiltBlock("B",state.characterNames[b],state.characterNames[a],opts)}
+  <button class="btn primary" style="width:100%" onclick="saveTilt()">비틀기 확정하고 2막 시작</button>`);
+}
+function tiltBlock(k,catBy,detBy,opts){return `<div class="section"><b>${esc(catBy)}가 고른 분류</b><div class="row"><select id="t${k}cno" style="width:80px">${opts}</select><input id="t${k}c" placeholder="분류 내용" style="flex:1"></div><div class="small muted" style="margin-top:8px">${esc(detBy)}가 세부사항 선택</div><div class="row"><select id="t${k}dno" style="width:80px">${opts}</select><input id="t${k}d" placeholder="세부사항 내용" style="flex:1"></div></div>`}
+function saveTilt(){
+  for(const k of ["A","B"])if(!$(`t${k}c`).value.trim()||!$(`t${k}d`).value.trim()){alert("두 비틀기를 모두 적어줘.");return}
+  state.tilt={
+    A:`${$("tAcno").value}. ${$("tAc").value} / ${$("tAdno").value}. ${$("tAd").value}`,
+    B:`${$("tBcno").value}. ${$("tBc").value} / ${$("tBdno").value}. ${$("tBd").value}`
+  };
+  closeModal();state.phase="ACT2";state.turn=0;state.round=1;state.sceneMode=null;state.sceneStage="choose";
+  log("비틀기 확정. 2막을 시작합니다.");render();
+}
+
+function renderAfter(c){
+  c.innerHTML=`<div class="bigtitle">후기</div><div class="section muted">각자 가진 주사위 개수만큼 후기 문장을 작성할 수 있어.</div>
+  ${activePlayers().map(i=>{const hd=heldDice(i),wc=hd.filter(d=>d.color==="white").length,bc=hd.filter(d=>d.color==="black").length;return `<div class="section"><b>${esc(state.characterNames[i])}</b><div class="small muted">최대 ${hd.length}문장</div><div class="small">흰 ${wc} / 검 ${bc}</div></div>`}).join("")}
+  <div class="section"><button class="btn primary" style="width:100%" onclick="openAftermathNotes(${Math.max(myIndex,0)})">📝 큰 후기 메모장</button><button class="btn" style="width:100%;margin-top:8px" onclick="exportGame()">💾 이 판 저장하기 (.json)</button><button class="btn" style="width:100%;margin-top:8px" onclick="exportSummary()">📄 기록 저장하기 (.html)</button></div>`;
+}
+function openAftermathNotes(i=0){
+  if(i!==myIndex&&!isHost())i=myIndex;
+  const max=heldDice(i).length;
+  openModal(`<div class="modal-header"><div class="modal-title">후기 메모장</div><button class="modal-close" onclick="closeModal()">×</button></div>
+  <div class="notice">${esc(state.characterNames[i])}: 최대 ${max}문장. 한 줄을 한 문장으로 쓰면 세기 편해.</div>
+  <textarea id="afterText" class="big-note" style="margin-top:10px">${esc(state.afterNotes[i]||"")}</textarea>
+  <div id="afterCount" class="small muted"></div><button class="btn primary" style="width:100%;margin-top:8px" onclick="saveAfter(${i})">후기 저장</button>`);
+  const ta=$("afterText"),up=()=>{$("afterCount").textContent=`현재 ${ta.value.split(String.fromCharCode(10)).filter(x=>x.trim()).length}줄 / 최대 ${max}문장`};ta.oninput=up;up();
+}
+function saveAfter(i){
+  if(i!==myIndex&&!isHost()){alert("자기 후기만 수정할 수 있어.");return}
+  state.afterNotes[i]=$("afterText").value;closeModal();log(`${state.characterNames[i]} 후기 저장`);render();
+}
+
+function openSceneArchive(){
+  const h=state.scenes.length?state.scenes.slice().reverse().map(s=>`<div class="archive-card"><div class="row" style="justify-content:space-between"><b>${esc(s.characterName)} · ${s.phase==="ACT1"?"1막":"2막"} ${s.round}라운드</b><span>${s.resultColor==="white"?"⚪":"⚫"}</span></div><div class="small muted">${s.mode==="establish"?"연출하기":"해결하기"}</div><div style="white-space:pre-wrap;margin-top:8px">${esc(s.text)}</div><div class="small muted" style="margin-top:7px">주사위 → ${esc(state.characterNames[s.recipient])}</div></div>`).join(""):`<p class="muted">기록된 장면이 없어.</p>`;
+  openModal(`<div class="modal-header"><div class="modal-title">📚 장면 기록</div><button class="modal-close" onclick="closeModal()">×</button></div>${h}`);
+}
+function openRelation(i){
+  const r=state.relations[i],p=relationPairs()[i];
+  openModal(`<div class="modal-header"><div class="modal-title">${esc(state.characterNames[p[0]])} ↔ ${esc(state.characterNames[p[1]])}</div><button class="modal-close" onclick="closeModal()">×</button></div>
+  <div class="archive-card"><b>관계</b><div>${r.categoryNo??"?"}. ${esc(r.category)}</div><div>${r.detailNo??"?"}. ${esc(r.detail)}</div></div>
+  ${r.elementType?`<div class="archive-card"><b>${esc(r.elementType)}</b><div>${r.elementCategoryNo??"?"}. ${esc(r.elementCategory)}</div><div>${r.elementDetailNo??"?"}. ${esc(r.elementDetail)}</div></div>`:""}`);
+}
+
+function openPlayerProfile(i){
+  const img=state.profileImages[i]||"";
+  const editable=i===myIndex||isHost();
+  openModal(`<div class="modal-header"><div class="modal-title">${esc(state.characterNames[i])} 프로필</div><button class="modal-close" onclick="closeModal()">×</button></div>
+  <div class="row" style="margin-bottom:14px">${img?`<img src="${attr(img)}" style="width:90px;height:90px;border-radius:50%;object-fit:cover">`:`<div class="profile-placeholder" style="width:90px;height:90px">👤</div>`}<div><b>${esc(state.characterNames[i])}</b><div class="muted">${esc(state.playerNames[i])}</div></div></div>
+  ${editable?`<div class="field"><label>프로필 이미지</label><input id="profileFile" type="file" accept="image/*"></div><div class="row"><button class="btn primary" style="flex:1" onclick="saveProfileImage(${i})">적용</button><button class="btn" onclick="removeProfileImage(${i})">제거</button></div>`:""}`);
+}
+function saveProfileImage(i){
+  if(i!==myIndex&&!isHost())return;
+  const f=$("profileFile").files?.[0];if(!f){alert("이미지를 골라줘.");return}
+  imageData(f,420,.65,d=>{state.profileImages[i]=d;closeModal();log(`${state.characterNames[i]} 프로필 변경`);render()});
+}
+function removeProfileImage(i){if(i!==myIndex&&!isHost())return;state.profileImages[i]="";closeModal();log("프로필 이미지를 제거했습니다.");render()}
+
+function openNames(){
+  if(!isHost()){alert("플레이어/캐릭터 이름 수정은 방장만 가능해.");return}
+  openModal(`<div class="modal-header"><div class="modal-title">이름 수정</div><button class="modal-close" onclick="closeModal()">×</button></div>
+  ${activePlayers().map(i=>`<div class="two"><div class="field"><label>플레이어</label><input id="pn${i}" value="${attr(state.playerNames[i])}"></div><div class="field"><label>캐릭터</label><input id="cn${i}" value="${attr(state.characterNames[i])}"></div></div>`).join("")}
+  <button class="btn primary" style="width:100%" onclick="saveNames()">저장</button>`);
+}
+function saveNames(){
+  if(!isHost())return;
+  activePlayers().forEach(i=>{state.playerNames[i]=$("pn"+i).value||state.playerNames[i];state.characterNames[i]=$("cn"+i).value||state.characterNames[i]});
+  closeModal();log("이름을 수정했습니다.");render();
+}
+
+function openBackgroundSettings(){
+  openModal(`<div class="modal-header"><div class="modal-title">배경 설정</div><button class="modal-close" onclick="closeModal()">×</button></div>
+  <div class="field"><label>메인보드 배경</label><input id="bgFile" type="file" accept="image/*"></div>
+  <div class="row"><button class="btn primary" style="flex:1" onclick="saveBoardBackground()">적용</button><button class="btn" onclick="removeBoardBackground()">기본 배경</button></div>`);
+}
+function saveBoardBackground(){
+  const f=$("bgFile").files?.[0];if(!f){alert("이미지를 골라줘.");return}
+  imageData(f,1200,.58,d=>{state.boardBackground=d;closeModal();log("보드 배경 변경");render()});
+}
+function removeBoardBackground(){state.boardBackground="";closeModal();log("기본 배경으로 변경");render()}
+function renderBoardBackground(){const b=$("board");if(b)b.style.backgroundImage=state.boardBackground?`url("${state.boardBackground}")`:"radial-gradient(circle at center,#202020,#171717)"}
+function imageData(f,max,q,cb){
+  const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{let w=im.width,h=im.height;if(w>max){h=Math.round(h*max/w);w=max}if(h>max){w=Math.round(w*max/h);h=max}const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0,w,h);cb(c.toDataURL("image/jpeg",q))};im.src=r.result};r.readAsDataURL(f);
+}
+
+function exportGame(){
+  const b=new Blob([JSON.stringify(state,null,2)],{type:"application/json"}),a=document.createElement("a");
+  a.href=URL.createObjectURL(b);a.download=`fiasco_${roomCode}_${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function exportSummary(){
+  const html=`<!doctype html><meta charset="utf-8"><title>FIASCO 기록</title><style>body{font-family:sans-serif;max-width:900px;margin:40px auto;line-height:1.6}.c{border:1px solid #ccc;border-radius:10px;padding:14px;margin:10px 0}</style>
+  <h1>FIASCO 플레이 기록 · ${esc(roomCode)}</h1><h2>장면</h2>${state.scenes.map(s=>`<div class="c"><b>${esc(s.characterName)} · ${s.phase==="ACT1"?"1막":"2막"} ${s.round}라운드</b><br>${s.mode==="establish"?"연출하기":"해결하기"} · ${s.resultColor==="white"?"⚪":"⚫"}<p>${esc(s.text).replaceAll(String.fromCharCode(10),"<br>")}</p></div>`).join("")}
+  <h2>비틀기</h2><div class="c">${esc(state.tilt.A||"")}</div><div class="c">${esc(state.tilt.B||"")}</div>
+  <h2>후기</h2>${activePlayers().map(i=>`<div class="c"><b>${esc(state.characterNames[i])}</b><p>${esc(state.afterNotes[i]||"").replaceAll(String.fromCharCode(10),"<br>")}</p></div>`).join("")}`;
+  const b=new Blob([html],{type:"text/html;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="fiasco_play_record.html";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+function openModal(h){$("modal").innerHTML=h;$("modalBg").classList.remove("hidden")}
+function closeModal(){$("modalBg").classList.add("hidden")}
+function bgClose(e){if(e.target.id==="modalBg")closeModal()}
+
+/* inline onclick에서 module 함수를 호출할 수 있도록 window에 공개 */
+Object.assign(window,{
+  createOnlineRoom,joinOnlineRoom,copyRoomCode,leaveRoom,startOnlineGame,
+  rollPoolAction,takeSetupDie,chooseMode,submitSceneText,sceneResult,giveAct1Die,
+  rollTiltPool,openTiltEntry,saveTilt,openAftermathNotes,saveAfter,
+  openSceneArchive,openRelation,openPlayerProfile,saveProfileImage,removeProfileImage,
+  openNames,saveNames,openBackgroundSettings,saveBoardBackground,removeBoardBackground,
+  exportGame,exportSummary,openModal,closeModal,bgClose
+});
+
+setStatus("Firebase 연결 준비 중...");
+ensureAuth().then(()=>setStatus("Firebase 연결됨 ✓")).catch(e=>setStatus("Firebase 연결 실패: "+e.message));
+</script>
+
+
+</body>
+</html>
